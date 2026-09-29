@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  READER
+  AUTHOR
+  EDITOR
+  ADMIN
+}
+
+enum PostStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  displayName  String
+  bio          String?
+  roles        Role[]    @default([READER])
+  posts        Post[]    @relation("PostAuthor")
+  comments     Comment[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Post {
+  id            String            @id @default(cuid())
+  slug          String            @unique
+  title         String
+  excerpt       String
+  body          String
+  status        PostStatus        @default(DRAFT)
+  authorId      String
+  author        User              @relation("PostAuthor", fields: [authorId], references: [id])
+  publishedAt   DateTime?
+  reviewNotes   String?
+  workflowItems WorkflowHistory[]
+  comments      Comment[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([authorId, status])
+  @@index([status, publishedAt])
+}
+
+model WorkflowHistory {
+  id        String     @id @default(cuid())
+  postId    String
+  post      Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  from      PostStatus?
+  to        PostStatus
+  actorId   String
+  actorName String
+  note      String?
+  createdAt DateTime   @default(now())
+
+  @@index([postId, createdAt])
+}
+
+model Comment {
+  id             String        @id @default(cuid())
+  postId         String
+  post           Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId       String?
+  author         User?         @relation(fields: [authorId], references: [id])
+  guestName      String?
+  body           String
+  status         CommentStatus @default(PENDING)
+  moderatedById  String?
+  moderationNote String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([postId, status])
+  @@index([status, createdAt])
+}
